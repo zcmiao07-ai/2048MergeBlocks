@@ -13,7 +13,10 @@
 
 | 日期 | 文件 | 位置 | AI 协助内容 | 本人修改 |
 |------|------|------|--------------|----------|
-| （待填） | | | | |
+| 2026-12-12 | Board.h/.cpp、GameState.h、GameConfig.h、Board 数据结构与四方向移动的框架（move 的算法待实现） | Classes/ | 生成类框架、数据成员、函数签名与注释 | 对比计划书接口，确认字段命名；Board::move 由本人实现 |
+| 2026-12-12 | GameScene.cpp、MainMenuScene.cpp | Classes/ | 生成 4×4 棋盘绘制、键盘事件、分数刷新、主菜单布局 | 调整布局坐标与文字颜色，处理中文显示问题 |
+| 2026-12-12 | SaveManager.h/.cpp、ScoreManager.h/.cpp、UndoManager.h/.cpp、HintManager.h/.cpp、LevelManager.h/.cpp、LevelConfig.h | Classes/ | 生成存档读写、排行榜排序、撤销栈、提示打分、关卡数据等 6 个模块的初版代码 | 接入 GameScene（存档、按 Z 撤销、按 H 提示）、主菜单（继续游戏、排行榜前三），逐个验证功能 |
+| 2026-12-12 | GameScene.cpp、MainMenuScene.cpp（接线部分） | Classes/ | 说明各管理类应挂在哪一步调用 | 本人按说明接入并调试 |
 
 ## 三、环境配置记录（非代码）
 

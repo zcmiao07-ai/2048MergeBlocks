@@ -1,10 +1,20 @@
 ﻿#include "GameScene.h"
 #include "GameConfig.h"
+#include "SaveManager.h"
+#include "ScoreManager.h"
+#include "HintManager.h"
 
 #include <cstdio>
 #include <string>
 
 USING_NS_CC;
+
+// 主菜单点"开始游戏"时置 true，init 里看到它就不读存档了。
+bool GameScene::s_start_new_game = false;
+
+void GameScene::prepareNewGame() {
+    s_start_new_game = true;
+}
 
 // 不同数字给不同底色，纯视觉，不影响规则。
 static Color3B tileColor(int value) {
@@ -31,6 +41,19 @@ static Color3B textColor(int value) {
         return Color3B(119, 110, 101);
     }
     return Color3B(249, 246, 242);
+}
+
+// 棋盘上最大的那个数，排行榜要记它。
+static int maxTileValue(const Board& board) {
+    int best = 0;
+    for (int row = 0; row < board.getRows(); row++) {
+        for (int col = 0; col < board.getCols(); col++) {
+            if (board.getCell(row, col) > best) {
+                best = board.getCell(row, col);
+            }
+        }
+    }
+    return best;
 }
 
 Scene* GameScene::createScene() {
@@ -84,10 +107,26 @@ bool GameScene::init() {
     keyboard->onKeyPressed = CC_CALLBACK_2(GameScene::onKeyPressed, this);
     _eventDispatcher->addEventListenerWithSceneGraphPriority(keyboard, this);
 
-    // 开局：清空棋盘，随机放两个方块
-    _state.reset(4, 4);
-    _state.board.spawnRandom();
-    _state.board.spawnRandom();
+    // 底部那行提示（按 H 时显示推荐方向）。放在右下角，避开左下角的调试信息
+    _hint_label = Label::createWithTTF("Z 撤销   H 提示", UI_FONT, 12);
+    _hint_label->setColor(Color3B(150, 140, 130));
+    _hint_label->setPosition(Vec2(origin.x + visible_size.width - 90, origin.y + 10));
+    this->addChild(_hint_label, 3);
+
+    // 开局：主菜单点"开始游戏"就从零开，否则先试着读存档
+    bool loaded = false;
+    if (!s_start_new_game) {
+        loaded = SaveManager::loadGame(_state);
+    }
+    s_start_new_game = false;
+
+    if (!loaded) {
+        _state.reset(4, 4);
+        _state.board.spawnRandom();
+        _state.board.spawnRandom();
+        SaveManager::clearSave();
+    }
+    _undo_manager.clear();
     _game_over = false;
 
     drawBoard();
@@ -162,6 +201,12 @@ void GameScene::onKeyPressed(EventKeyboard::KeyCode code, Event* event) {
         case EventKeyboard::KeyCode::KEY_DOWN_ARROW:
             doMove(Direction::Down);
             break;
+        case EventKeyboard::KeyCode::KEY_Z:
+            undoLastMove();
+            break;
+        case EventKeyboard::KeyCode::KEY_H:
+            showHint();
+            break;
         default:
             break;
     }
@@ -169,6 +214,7 @@ void GameScene::onKeyPressed(EventKeyboard::KeyCode code, Event* event) {
 
 void GameScene::doMove(Direction direction) {
     MoveResult result;
+    GameState before = _state;          // 撤销用：先留一份移动前的状态
     _state.board.move(direction, result);
 
     // 无效移动：什么都不发生，也不生成新方块。
@@ -176,14 +222,18 @@ void GameScene::doMove(Direction direction) {
         return;
     }
 
+    _undo_manager.push(before);         // 真动了才记一步
     _state.score += result.score_gained;
     _state.move_count += 1;
 
     drawBoard();
     updateScoreLabel();
+    SaveManager::saveGame(_state);      // 每走一步都存一次，关掉程序也不丢
 
     if (result.game_over) {
         _game_over = true;
+        ScoreManager::addScore(_state.score, maxTileValue(_state.board));
+        SaveManager::clearSave();       // 这局结束了，别再"继续"它
         auto tip = Label::createWithTTF("游戏结束，点右上角重新开始", UI_FONT, 18);
         tip->setPosition(Vec2(Director::getInstance()->getVisibleSize().width / 2.0f,
                               Director::getInstance()->getVisibleSize().height / 2.0f));
@@ -191,6 +241,44 @@ void GameScene::doMove(Direction direction) {
         tip->setTag(999);
         this->addChild(tip, 10);
     }
+}
+
+void GameScene::undoLastMove() {
+    if (!_undo_manager.undo(_state)) {
+        return;                          // 没有历史，什么也不做
+    }
+
+    _game_over = false;
+    auto old_tip = this->getChildByTag(999);
+    if (old_tip != nullptr) {
+        old_tip->removeFromParent();
+    }
+
+    drawBoard();
+    updateScoreLabel();
+    SaveManager::saveGame(_state);
+}
+
+void GameScene::showHint() {
+    Direction direction;
+    if (!HintManager::getHint(_state.board, direction)) {
+        _hint_label->setString("还没有能走的方向");
+    } else {
+        const char* names[4] = { "上", "下", "左", "右" };
+        int index = (int)direction;
+        _hint_label->setString(std::string("建议往") + names[index] + "走");
+    }
+
+    // 1.5 秒后把提示恢复成操作说明
+    _hint_label->stopAllActions();
+    _hint_label->runAction(Sequence::create(
+        DelayTime::create(1.5f),
+        CallFunc::create([this]() {
+            if (_hint_label != nullptr) {
+                _hint_label->setString("Z 撤销   H 提示");
+            }
+        }),
+        nullptr));
 }
 
 void GameScene::restart(Ref* sender) {
@@ -203,6 +291,8 @@ void GameScene::restart(Ref* sender) {
     _state.board.spawnRandom();
     _state.board.spawnRandom();
     _game_over = false;
+    _undo_manager.clear();          // 新一局，旧的撤销记录作废
+    SaveManager::clearSave();
 
     drawBoard();
     updateScoreLabel();

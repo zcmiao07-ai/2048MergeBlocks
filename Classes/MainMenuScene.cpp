@@ -1,6 +1,12 @@
 ﻿#include "MainMenuScene.h"
 #include "GameScene.h"
 #include "GameConfig.h"
+#include "SaveManager.h"
+#include "ScoreManager.h"
+
+#include <cstdio>
+#include <string>
+#include <vector>
 
 USING_NS_CC;
 
@@ -42,9 +48,41 @@ bool MainMenuScene::init() {
     menu->setPosition(Vec2::ZERO);
     this->addChild(menu, 2);
 
+    // 有存档才显示"继续游戏"
+    if (SaveManager::hasSave()) {
+        auto continue_label = Label::createWithTTF("继续游戏", UI_FONT, 16);
+        continue_label->setColor(Color3B(119, 110, 101));
+        auto continue_item = MenuItemLabel::create(continue_label,
+                                                   CC_CALLBACK_1(MainMenuScene::onContinueGame, this));
+        continue_item->setPosition(Vec2(center.x, center.y - 72));
+        auto continue_menu = Menu::create(continue_item, nullptr);
+        continue_menu->setPosition(Vec2::ZERO);
+        this->addChild(continue_menu, 2);
+    }
+
+    // 排行榜前三名（没有记录就不显示）
+    std::vector<ScoreRecord> top_scores = ScoreManager::getTopScores(3);
+    if (!top_scores.empty()) {
+        std::string text = "排行榜: ";
+        char buffer[64];
+        for (int i = 0; i < (int)top_scores.size(); i++) {
+            sprintf(buffer, "%d. %d   ", i + 1, top_scores[i].score);
+            text += buffer;
+        }
+        auto score_label = Label::createWithTTF(text, UI_FONT, 12);
+        score_label->setColor(Color3B(150, 140, 130));
+        score_label->setPosition(Vec2(center.x, center.y - 110));
+        this->addChild(score_label, 2);
+    }
+
     return true;
 }
 
 void MainMenuScene::onStartGame(Ref* sender) {
+    GameScene::prepareNewGame();     // 从零开始，别读旧存档
+    Director::getInstance()->replaceScene(GameScene::createScene());
+}
+
+void MainMenuScene::onContinueGame(Ref* sender) {
     Director::getInstance()->replaceScene(GameScene::createScene());
 }

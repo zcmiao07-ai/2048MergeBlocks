@@ -18,4 +18,5 @@ public:
 
 private:
     void onStartGame(cocos2d::Ref* sender);
+    void onContinueGame(cocos2d::Ref* sender);
 };
