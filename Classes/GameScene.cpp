@@ -1,5 +1,6 @@
 #include "GameScene.h"
 #include "GameConfig.h"
+#include "MainMenuScene.h"
 #include "SaveManager.h"
 #include "ScoreManager.h"
 #include "HintManager.h"
@@ -89,8 +90,14 @@ bool GameScene::init() {
     auto restart_label = Label::createWithTTF("重新开始", UI_FONT, 14);
     restart_label->setColor(Color3B(119, 110, 101));
     auto restart_item = MenuItemLabel::create(restart_label, CC_CALLBACK_1(GameScene::restart, this));
-    restart_item->setPosition(Vec2(origin.x + 380, origin.y + board_y + board_size + 20));
-    auto menu = Menu::create(restart_item, nullptr);
+    restart_item->setPosition(Vec2(origin.x + 355, origin.y + board_y + board_size + 20));
+
+    auto back_label = Label::createWithTTF("返回菜单", UI_FONT, 14);
+    back_label->setColor(Color3B(119, 110, 101));
+    auto back_item = MenuItemLabel::create(back_label, CC_CALLBACK_1(GameScene::backToMenu, this));
+    back_item->setPosition(Vec2(origin.x + 440, origin.y + board_y + board_size + 20));
+
+    auto menu = Menu::create(restart_item, back_item, nullptr);
     menu->setPosition(Vec2::ZERO);
     this->addChild(menu, 3);
 
@@ -219,6 +226,17 @@ void GameScene::doMove(GameLogic::Direction direction) {
     updateScoreLabel();
     SaveManager::saveGame(_logic.getBoard(), _logic.getScore(), _move_count);
 
+    if (_logic.consumeWinEvent()) {
+        auto win_tip = Label::createWithTTF("达成 2048！可继续挑战", UI_FONT, 18);
+        win_tip->setPosition(Vec2(Director::getInstance()->getVisibleSize().width / 2.0f,
+                                  Director::getInstance()->getVisibleSize().height / 2.0f + 40));
+        win_tip->setColor(Color3B(237, 160, 20));
+        win_tip->setTag(998);
+        this->addChild(win_tip, 10);
+        win_tip->runAction(Sequence::create(DelayTime::create(2.5f),
+                                            RemoveSelf::create(), nullptr));
+    }
+
     if (_logic.isGameOver()) {
         _game_over = true;
         ScoreManager::addScore(_logic.getScore(), maxTileValue(_logic.getBoard()));
@@ -230,6 +248,10 @@ void GameScene::doMove(GameLogic::Direction direction) {
         tip->setTag(999);
         this->addChild(tip, 10);
     }
+}
+
+void GameScene::backToMenu(Ref* sender) {
+    Director::getInstance()->replaceScene(MainMenuScene::createScene());
 }
 
 void GameScene::undoLastMove() {

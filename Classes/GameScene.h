@@ -20,6 +20,7 @@ private:
     void onKeyPressed(cocos2d::EventKeyboard::KeyCode code, cocos2d::Event* event);
     void doMove(GameLogic::Direction direction);
     void restart(cocos2d::Ref* sender);
+    void backToMenu(cocos2d::Ref* sender);
     void undoLastMove();
     void showHint();
 
