@@ -24,64 +24,62 @@ void GameLogic::restartGame() {
     initGame();
 }
 
-bool GameLogic::moveLeft() {
-    return move(Direction::kLeft);
+void GameLogic::initWithBoard(const GameData::Board& board, int score) {
+    setBoard(board, score);
 }
 
-bool GameLogic::moveRight() {
-    return move(Direction::kRight);
-}
-
-bool GameLogic::moveUp() {
-    return move(Direction::kUp);
-}
-
-bool GameLogic::moveDown() {
-    return move(Direction::kDown);
-}
+bool GameLogic::moveLeft() { return move(Direction::kLeft); }
+bool GameLogic::moveRight() { return move(Direction::kRight); }
+bool GameLogic::moveUp() { return move(Direction::kUp); }
+bool GameLogic::moveDown() { return move(Direction::kDown); }
 
 bool GameLogic::move(Direction direction) {
+    return move(direction, SpawnCallback());
+}
+
+bool GameLogic::move(Direction direction, const SpawnCallback& spawnCallback) {
     bool changed = false;
     int gained_score = 0;
 
     for (int line = 0; line < kBoardSize; ++line) {
         std::vector<int> values;
         values.reserve(kBoardSize);
+
         for (int index = 0; index < kBoardSize; ++index) {
-            const int value = data_.getCell(rowIndexOf(direction, line, index),
+            const int value = data_.getCell(
+                rowIndexOf(direction, line, index),
                 colIndexOf(direction, line, index));
-            if (value != 0) {
-                values.push_back(value);
-            }
+            if (value != 0) values.push_back(value);
         }
+
         std::vector<int> merged;
         merged.reserve(kBoardSize);
+
         for (std::size_t i = 0; i < values.size(); ++i) {
             if (i + 1 < values.size() && values[i] == values[i + 1]) {
                 const int new_value = values[i] * 2;
                 merged.push_back(new_value);
                 gained_score += new_value;
                 ++i;
-            }
-            else {
+            } else {
                 merged.push_back(values[i]);
             }
         }
+
         while (merged.size() < static_cast<std::size_t>(kBoardSize)) {
             merged.push_back(0);
         }
+
         for (int index = 0; index < kBoardSize; ++index) {
             const int row = rowIndexOf(direction, line, index);
             const int col = colIndexOf(direction, line, index);
-            if (data_.getCell(row, col) != merged[index]) {
-                changed = true;
-            }
+            if (data_.getCell(row, col) != merged[index]) changed = true;
             data_.setCell(row, col, merged[index]);
         }
     }
-    if (!changed) {
-        return false;
-    }
+
+    // 无效移动不加分、不生成方块，也不触发步数扣除。
+    if (!changed) return false;
 
     data_.addScore(gained_score);
 
@@ -90,13 +88,29 @@ bool GameLogic::move(Direction direction) {
         win_event_pending_ = true;
     }
 
-    addRandomTile();
+    if (spawnCallback) {
+        int index = -1;
+        int value = 0;
+        if (spawnCallback(data_.board(), index, value) &&
+            index >= 0 && index < kBoardSize * kBoardSize &&
+            value > 0) {
+            const int row = index / kBoardSize;
+            const int col = index % kBoardSize;
+            if (data_.getCell(row, col) == 0) {
+                data_.setCell(row, col, value);
+            }
+        }
+    } else {
+        addRandomTile();
+    }
+
     return true;
 }
 
 bool GameLogic::addRandomTile() {
     std::vector<std::pair<int, int>> empty_cells;
     empty_cells.reserve(kBoardSize * kBoardSize);
+
     for (int row = 0; row < kBoardSize; ++row) {
         for (int col = 0; col < kBoardSize; ++col) {
             if (data_.getCell(row, col) == 0) {
@@ -104,12 +118,10 @@ bool GameLogic::addRandomTile() {
             }
         }
     }
-    if (empty_cells.empty()) {
-        return false;
-    }
 
-    std::uniform_int_distribution<std::size_t> cell_dist(
-        0, empty_cells.size() - 1);
+    if (empty_cells.empty()) return false;
+
+    std::uniform_int_distribution<std::size_t> cell_dist(0, empty_cells.size() - 1);
     const std::size_t picked = cell_dist(rng_);
 
     std::uniform_int_distribution<int> percent_dist(1, 100);
@@ -120,13 +132,9 @@ bool GameLogic::addRandomTile() {
 }
 
 bool GameLogic::hasEmptyCell() const {
-    for (int row = 0; row < kBoardSize; ++row) {
-        for (int col = 0; col < kBoardSize; ++col) {
-            if (data_.getCell(row, col) == 0) {
-                return true;
-            }
-        }
-    }
+    for (int row = 0; row < kBoardSize; ++row)
+        for (int col = 0; col < kBoardSize; ++col)
+            if (data_.getCell(row, col) == 0) return true;
     return false;
 }
 
@@ -134,12 +142,8 @@ bool GameLogic::canMerge() const {
     for (int row = 0; row < kBoardSize; ++row) {
         for (int col = 0; col < kBoardSize; ++col) {
             const int value = data_.getCell(row, col);
-            if (col + 1 < kBoardSize && value == data_.getCell(row, col + 1)) {
-                return true;
-            }
-            if (row + 1 < kBoardSize && value == data_.getCell(row + 1, col)) {
-                return true;
-            }
+            if (col + 1 < kBoardSize && value == data_.getCell(row, col + 1)) return true;
+            if (row + 1 < kBoardSize && value == data_.getCell(row + 1, col)) return true;
         }
     }
     return false;
@@ -150,35 +154,21 @@ bool GameLogic::isGameOver() const {
 }
 
 bool GameLogic::isWin() const {
-    for (int row = 0; row < kBoardSize; ++row) {
-        for (int col = 0; col < kBoardSize; ++col) {
-            if (data_.getCell(row, col) >= kWinValue) {
-                return true;
-            }
-        }
-    }
+    for (int row = 0; row < kBoardSize; ++row)
+        for (int col = 0; col < kBoardSize; ++col)
+            if (data_.getCell(row, col) >= kWinValue) return true;
     return false;
 }
 
 bool GameLogic::consumeWinEvent() {
-    if (!win_event_pending_) {
-        return false;
-    }
+    if (!win_event_pending_) return false;
     win_event_pending_ = false;
     return true;
 }
 
-int GameLogic::getCell(int row, int col) const {
-    return data_.getCell(row, col);
-}
-
-int GameLogic::getScore() const {
-    return data_.getScore();
-}
-
-const GameData::Board& GameLogic::getBoard() const {
-    return data_.board();
-}
+int GameLogic::getCell(int row, int col) const { return data_.getCell(row, col); }
+int GameLogic::getScore() const { return data_.getScore(); }
+const GameData::Board& GameLogic::getBoard() const { return data_.board(); }
 
 void GameLogic::setBoard(const GameData::Board& board, int score) {
     data_.setBoard(board);
@@ -189,26 +179,20 @@ void GameLogic::setBoard(const GameData::Board& board, int score) {
 
 int GameLogic::rowIndexOf(Direction direction, int line, int index) const {
     switch (direction) {
-        case Direction::kUp:
-            return index;
-        case Direction::kDown:
-            return kBoardSize - 1 - index;
+        case Direction::kUp: return index;
+        case Direction::kDown: return kBoardSize - 1 - index;
         case Direction::kLeft:
-        case Direction::kRight:
-            return line;
+        case Direction::kRight: return line;
     }
     return line;
 }
 
 int GameLogic::colIndexOf(Direction direction, int line, int index) const {
     switch (direction) {
-        case Direction::kLeft:
-            return index;
-        case Direction::kRight:
-            return kBoardSize - 1 - index;
+        case Direction::kLeft: return index;
+        case Direction::kRight: return kBoardSize - 1 - index;
         case Direction::kUp:
-        case Direction::kDown:
-            return line;
+        case Direction::kDown: return line;
     }
     return line;
 }
