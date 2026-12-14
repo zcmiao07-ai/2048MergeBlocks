@@ -74,7 +74,6 @@ Scene* GameScene::createScene() {
 bool GameScene::init() {
     if (!Scene::init()) return false;
 
-    // 防止从其他入口直接进入游戏场景时，挑战存档路径尚未初始化。
     ChallengeMode::setSavePath(
         FileUtils::getInstance()->getWritablePath() + "2048_challenge_save.txt");
 
@@ -148,7 +147,7 @@ bool GameScene::init() {
         initialized = challenge->loadProgress(board, score);
         if (initialized) {
             _challenge_mode = true;
-            _challenge_id = challenge->def()->id;
+            _challenge_id = challenge->def()->level_id;
             _logic.setBoard(board, score);
             _move_count = challenge->movesUsed();
         }
