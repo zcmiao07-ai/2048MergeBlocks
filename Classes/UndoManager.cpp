@@ -2,16 +2,13 @@
 
 void UndoManager::push(const Snapshot& snapshot) {
     _history.push_back(snapshot);
-
-    if ((int)_history.size() > kMaxHistory) {
+    if (static_cast<int>(_history.size()) > kMaxHistory) {
         _history.erase(_history.begin());
     }
 }
 
 bool UndoManager::undo(Snapshot& snapshot) {
-    if (_history.empty()) {
-        return false;
-    }
+    if (_history.empty()) return false;
     snapshot = _history.back();
     _history.pop_back();
     return true;
