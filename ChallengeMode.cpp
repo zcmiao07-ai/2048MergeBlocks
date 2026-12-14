@@ -65,7 +65,6 @@ bool ChallengeMode::requestSpawn(
     const int total = kBoardSize * kBoardSize;
     if (wantedIndex < 0 || wantedIndex >= total) wantedIndex = 0;
 
-    // 指定位置被占用时，从该位置开始循环寻找空格；绝不覆盖已有方块。
     for (int offset = 0; offset < total; ++offset) {
         const int index = (wantedIndex + offset) % total;
         const int row = index / kBoardSize;
@@ -109,7 +108,7 @@ bool ChallengeMode::saveProgress(const GameData::Board& board, int score) const 
 
     const State state = getState();
     out << "CHALLENGE_V2\n";
-    out << def_.id << '\n';
+    out << def_.level_id << '\n';
     out << state.movesUsed << ' ' << state.spawnCursor << ' '
         << state.randomState << ' ' << (state.finished ? 1 : 0) << '\n';
     out << score << '\n';
