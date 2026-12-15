@@ -37,7 +37,7 @@ bool MainMenuScene::init() {
     title->setPosition(Vec2(center.x, center.y + 125));
     addChild(title, 1);
 
-    std::vector<MenuItem*> items;
+    Vector<MenuItem*> items;
 
     auto makeItem = [](const std::string& text,
                        const ccMenuCallback& callback,
@@ -49,26 +49,26 @@ bool MainMenuScene::init() {
         return item;
     };
 
-    items.push_back(makeItem("开始经典游戏",
+    items.pushBack(makeItem("开始经典游戏",
         CC_CALLBACK_1(MainMenuScene::onStartGame, this),
         Vec2(center.x, center.y + 65)));
 
-    items.push_back(makeItem("挑战一：合成 64（12 步）",
+    items.pushBack(makeItem("挑战一：合成 64（12 步）",
         CC_CALLBACK_1(MainMenuScene::onStartChallenge1, this),
         Vec2(center.x, center.y + 20)));
 
-    items.push_back(makeItem("挑战二：合成 256（40 步）",
+    items.pushBack(makeItem("挑战二：合成 256（40 步）",
         CC_CALLBACK_1(MainMenuScene::onStartChallenge2, this),
         Vec2(center.x, center.y - 25)));
 
     if (SaveManager::hasSave()) {
-        items.push_back(makeItem("继续经典游戏",
+        items.pushBack(makeItem("继续经典游戏",
             CC_CALLBACK_1(MainMenuScene::onContinueGame, this),
             Vec2(center.x, center.y - 70)));
     }
 
     if (ChallengeMode::getInstance()->hasSave()) {
-        items.push_back(makeItem("继续挑战",
+        items.pushBack(makeItem("继续挑战",
             CC_CALLBACK_1(MainMenuScene::onContinueChallenge, this),
             Vec2(center.x, center.y - (SaveManager::hasSave() ? 115 : 70))));
     }
@@ -100,7 +100,6 @@ void MainMenuScene::onStartGame(Ref*) {
 }
 
 void MainMenuScene::onContinueGame(Ref*) {
-    // 不设置“新游戏”标记，让 GameScene::init() 正常读取经典模式存档。
     Director::getInstance()->replaceScene(GameScene::createScene());
 }
 
