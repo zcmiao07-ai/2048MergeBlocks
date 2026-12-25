@@ -10,6 +10,7 @@
 
 #include <cstdio>
 #include <string>
+#include <cmath>
 
 USING_NS_CC;
 
@@ -17,8 +18,10 @@ bool GameScene::s_start_new_game = false;
 bool GameScene::s_start_challenge = false;
 bool GameScene::s_continue_challenge = false;
 int GameScene::s_challenge_id = 0;
+int GameScene::s_classic_board_size = 4;
 
-void GameScene::prepareNewGame() {
+void GameScene::prepareNewGame(int boardSize) {
+    s_classic_board_size = boardSize;
     s_start_new_game = true;
     s_start_challenge = false;
     s_continue_challenge = false;
@@ -61,8 +64,8 @@ static Color3B textColor(int value) {
 
 static int maxTileValue(const GameData::Board& board) {
     int best = 0;
-    for (int r = 0; r < kBoardSize; ++r)
-        for (int c = 0; c < kBoardSize; ++c)
+    for (int r = 0; r < GameData::getBoardSize(); ++r)
+        for (int c = 0; c < GameData::getBoardSize(); ++c)
             if (board[r][c] > best) best = board[r][c];
     return best;
 }
@@ -130,9 +133,22 @@ bool GameScene::init() {
     keyboard->onKeyPressed = CC_CALLBACK_2(GameScene::onKeyPressed, this);
     _eventDispatcher->addEventListenerWithSceneGraphPriority(keyboard, this);
 
-    _hint_label = Label::createWithTTF("Z 撤销   H 提示", UI_FONT, 12);
+    auto touch = EventListenerTouchOneByOne::create();
+    touch->onTouchBegan = [this](Touch* t, Event*) { _touch_start = t->getLocation(); return true; };
+    touch->onTouchEnded = [this](Touch* t, Event*) {
+        if (_game_over) return;
+        Vec2 delta = t->getLocation() - _touch_start;
+        if (delta.length() < 25.0f) return;
+        if (std::fabs(delta.x) > std::fabs(delta.y))
+            doMove(delta.x > 0 ? GameLogic::Direction::kRight : GameLogic::Direction::kLeft);
+        else
+            doMove(delta.y > 0 ? GameLogic::Direction::kUp : GameLogic::Direction::kDown);
+    };
+    _eventDispatcher->addEventListenerWithSceneGraphPriority(touch, this);
+
+    _hint_label = Label::createWithTTF("方向键 / 鼠标拖动   Z 撤销   H 提示", UI_FONT, 12);
     _hint_label->setColor(Color3B(150, 140, 130));
-    _hint_label->setPosition(Vec2(origin.x + visibleSize.width - 90, origin.y + 10));
+    _hint_label->setPosition(Vec2(origin.x + visibleSize.width / 2.0f, origin.y + 10));
     addChild(_hint_label, 3);
 
     ChallengeMode* challenge = ChallengeMode::getInstance();
@@ -144,6 +160,7 @@ bool GameScene::init() {
     _challenge_id = s_challenge_id;
 
     if (s_continue_challenge) {
+        GameData::setBoardSize(4);
         initialized = challenge->loadProgress(board, score);
         if (initialized) {
             _challenge_mode = true;
@@ -152,16 +169,18 @@ bool GameScene::init() {
             _move_count = challenge->movesUsed();
         }
     } else if (s_start_challenge) {
+        GameData::setBoardSize(4);
         initialized = challenge->start(s_challenge_id);
         if (initialized) {
             const LevelConfig* def = challenge->def();
-            for (int r = 0; r < kBoardSize; ++r)
-                for (int c = 0; c < kBoardSize; ++c)
+            for (int r = 0; r < GameData::getBoardSize(); ++r)
+                for (int c = 0; c < GameData::getBoardSize(); ++c)
                     board[r][c] = def->cells[r][c];
             _logic.setBoard(board, 0);
             _move_count = 0;
         }
     } else {
+        GameData::setBoardSize(s_classic_board_size);
         challenge->stop();
         bool loaded = false;
         GameData::Board savedBoard{};
@@ -210,15 +229,16 @@ void GameScene::drawBoard() {
     if (_board_node == nullptr) return;
     _board_node->removeAllChildren();
 
-    const float cellSize = GameLayout::kBoardSize / static_cast<float>(kBoardSize);
+    const int boardN = GameData::getBoardSize();
+    const float cellSize = GameLayout::kBoardSize / static_cast<float>(boardN);
     const float gap = GameLayout::kTileGap;
     const float tileSize = cellSize - gap;
 
-    for (int row = 0; row < kBoardSize; ++row) {
-        for (int col = 0; col < kBoardSize; ++col) {
+    for (int row = 0; row < boardN; ++row) {
+        for (int col = 0; col < boardN; ++col) {
             const int value = _logic.getCell(row, col);
             const float x = col * cellSize + gap / 2.0f;
-            const float y = (kBoardSize - 1 - row) * cellSize + gap / 2.0f;
+            const float y = (boardN - 1 - row) * cellSize + gap / 2.0f;
 
             auto tile = LayerColor::create(Color4B(tileColor(value)), tileSize, tileSize);
             tile->setPosition(Vec2(x, y));
@@ -409,7 +429,7 @@ void GameScene::showHint() {
     _hint_label->runAction(Sequence::create(
         DelayTime::create(1.5f),
         CallFunc::create([this]() {
-            if (_hint_label) _hint_label->setString("Z 撤销   H 提示");
+            if (_hint_label) _hint_label->setString("方向键 / 鼠标拖动   Z 撤销   H 提示");
         }),
         nullptr));
 }
@@ -428,8 +448,8 @@ void GameScene::restart(Ref*) {
         if (challenge->start(id)) {
             GameData::Board board{};
             const LevelConfig* def = challenge->def();
-            for (int r = 0; r < kBoardSize; ++r)
-                for (int c = 0; c < kBoardSize; ++c)
+            for (int r = 0; r < GameData::getBoardSize(); ++r)
+                for (int c = 0; c < GameData::getBoardSize(); ++c)
                     board[r][c] = def->cells[r][c];
             _logic.setBoard(board, 0);
             challenge->saveProgress(_logic.getBoard(), _logic.getScore());

@@ -1,9 +1,9 @@
-﻿#include "HintManager.h"
+#include "HintManager.h"
 
 static int countEmptyCells(const GameData::Board& board) {
     int count = 0;
-    for (int r = 0; r < kBoardSize; r++) {
-        for (int c = 0; c < kBoardSize; c++) {
+    for (int r = 0; r < GameData::getBoardSize(); r++) {
+        for (int c = 0; c < GameData::getBoardSize(); c++) {
             if (board[r][c] == 0) {
                 count++;
             }

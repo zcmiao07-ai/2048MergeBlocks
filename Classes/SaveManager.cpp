@@ -1,4 +1,4 @@
-﻿#include "SaveManager.h"
+#include "SaveManager.h"
 
 #include <fstream>
 #include <cstdio>
@@ -15,12 +15,12 @@ bool SaveManager::saveGame(const GameData::Board& board, int score, int move_cou
         return false;
     }
 
-    out << score << " " << move_count << "\n";
+    out << "2048SAVE2 " << GameData::getBoardSize() << " " << score << " " << move_count << "\n";
 
-    for (int r = 0; r < kBoardSize; r++) {
-        for (int c = 0; c < kBoardSize; c++) {
+    for (int r = 0; r < GameData::getBoardSize(); r++) {
+        for (int c = 0; c < GameData::getBoardSize(); c++) {
             out << board[r][c];
-            if (c + 1 < kBoardSize) {
+            if (c + 1 < GameData::getBoardSize()) {
                 out << " ";
             }
         }
@@ -37,15 +37,16 @@ bool SaveManager::loadGame(GameData::Board& board, int& score, int& move_count) 
         return false;
     }
 
-    int loaded_score = 0;
-    int loaded_moves = 0;
-    if (!(in >> loaded_score >> loaded_moves)) {
-        return false;
-    }
-
+    std::string version;
+    int loaded_size = 4, loaded_score = 0, loaded_moves = 0;
+    if (!(in >> version)) return false;
+    if (version == "2048SAVE2") { if (!(in >> loaded_size >> loaded_score >> loaded_moves)) return false; }
+    else { in.clear(); in.seekg(0); if (!(in >> loaded_score >> loaded_moves)) return false; }
+    if (loaded_size < 3 || loaded_size > 5) return false;
+    GameData::setBoardSize(loaded_size);
     GameData::Board loaded;
-    for (int r = 0; r < kBoardSize; r++) {
-        for (int c = 0; c < kBoardSize; c++) {
+    for (int r = 0; r < GameData::getBoardSize(); r++) {
+        for (int c = 0; c < GameData::getBoardSize(); c++) {
             if (!(in >> loaded[r][c])) {
                 return false;
             }

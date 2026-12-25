@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "cocos2d.h"
 #include "GameLogic.h"
@@ -8,7 +8,7 @@
 class GameScene : public cocos2d::Scene {
 public:
     static cocos2d::Scene* createScene();
-    static void prepareNewGame();
+    static void prepareNewGame(int boardSize = 4);
     static void prepareChallenge(int challengeId);
     static void prepareContinueChallenge();
 
@@ -43,4 +43,6 @@ private:
     static bool s_start_challenge;
     static bool s_continue_challenge;
     static int s_challenge_id;
+    static int s_classic_board_size;
+    cocos2d::Vec2 _touch_start;
 };
